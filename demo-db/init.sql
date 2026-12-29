@@ -93,16 +93,9 @@ VALUES (2, 5, '2026-09-15 10:00:00');
 INSERT INTO orders (id, customer_id, total_amount, status, created_at) 
 VALUES (6, 2, -25.00, 'PENDING', '2026-09-16 14:00:00');
 
--- Bug 5: Orphan payment (Payment 6 points to non-existent Order 999)
--- 🚨 INVARIANT VIOLATION: Payment has no valid order (Wait, FK will block this!)
--- Let's drop the FK constraint for this specific test case temporarily, or 
--- just omit the FK on the payments table if we want to simulate a broken database.
--- Actually, a better "orphan payment" is one where the order_id IS NULL or it points 
--- to a deleted order if ON DELETE CASCADE wasn't used. Let's make order_id nullable to allow the bug.
-
-ALTER TABLE payments ALTER COLUMN order_id DROP NOT NULL;
-
--- 🚨 INVARIANT VIOLATION: Orphan payment (order_id is NULL)
+-- Bug 5: Orphan payment (Payment 6)
+-- The foreign key blocks an order_id that does not exist, but not a missing one.
+-- 🚨 INVARIANT VIOLATION: Payment without an order
 INSERT INTO payments (id, order_id, amount, status, created_at) 
 VALUES (6, NULL, 50.00, 'SUCCESS', '2026-09-17 09:00:00');
 
