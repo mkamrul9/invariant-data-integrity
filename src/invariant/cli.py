@@ -11,6 +11,7 @@ Python and Typer both exit with 1 on a crash or on Ctrl-C, which would read as
 "your data is wrong". `_reporting_errors` makes sure that never happens.
 """
 
+import errno
 import os
 import signal
 import sys
@@ -266,6 +267,28 @@ def _reporting_errors(output: OutputFormat = OutputFormat.TEXT) -> Iterator[None
         raise typer.Exit(EXIT_ERROR) from None
     except KeyboardInterrupt:
         raise typer.Exit(EXIT_INTERRUPTED) from None
-    except Exception:
-        traceback.print_exc()
+    except SystemExit:  # how rich reports a closed output
+        _discard_output()
         raise typer.Exit(EXIT_ERROR) from None
+    except Exception as error:
+        if _is_closed_output(error):
+            _discard_output()
+        else:
+            traceback.print_exc()
+        raise typer.Exit(EXIT_ERROR) from None
+
+
+def _is_closed_output(error: Exception) -> bool:
+    """Whether the reader stopped early, as in `invariant check | head -1`."""
+    if isinstance(error, BrokenPipeError):
+        return True
+    return (  # Windows also reports it this way
+        sys.platform == "win32"
+        and isinstance(error, OSError)
+        and error.errno == errno.EINVAL
+    )
+
+
+def _discard_output() -> None:
+    """Keep Python from failing again when it flushes the output at exit."""
+    os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())

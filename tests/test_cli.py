@@ -142,6 +142,26 @@ def test_version():
     assert result.stdout.strip() == f"invariant {__version__}"
 
 
+@pytest.mark.parametrize("output", ["text", "json"])
+def test_closed_output_never_looks_like_a_violation(demo_url, folder, output):
+    """A pipe such as `invariant check | head -1` stops reading early."""
+    (folder / "invariant.yaml").write_text(HEALTHY, encoding="utf-8")
+    process = subprocess.Popen(
+        [sys.executable, "-m", "invariant", "check", "--format", output],
+        env={
+            **os.environ,
+            "DATABASE_URL": demo_url,
+            "PYTHONPATH": os.pathsep.join(sys.path),
+        },
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    process.stdout.close()
+    with process.stderr:
+        assert process.stderr.read() == b""
+    assert process.wait(timeout=60) == 2
+
+
 def test_real_process_with_a_limited_encoding(new_database, folder):
     """Older consoles and CI logs cannot show every character in the data."""
     url = new_database(

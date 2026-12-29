@@ -27,7 +27,7 @@ A URL given with `--database-url` is visible to other users of the machine in th
 | --- | --- |
 | 0 | Every rule holds. |
 | 1 | At least one rule is violated. |
-| 2 | The check could not be completed: bad rules file, no connection, or a rule that failed to run. |
+| 2 | The check could not be completed: bad rules file, no connection, a rule that failed to run, or a report cut short, as by `| head`. |
 | 130 | Interrupted with Ctrl-C. |
 
 The difference between 1 and 2 is the point: 1 means "your data is wrong", 2 means "we do not know". If one rule is violated and another cannot run, the code is 2, and the report still shows the violation.
