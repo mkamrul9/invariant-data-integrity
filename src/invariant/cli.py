@@ -12,6 +12,7 @@ Python and Typer both exit with 1 on a crash or on Ctrl-C, which would read as
 """
 
 import os
+import signal
 import sys
 import traceback
 from collections.abc import Iterator
@@ -19,6 +20,7 @@ from contextlib import contextmanager
 from enum import StrEnum
 from importlib import resources
 from pathlib import Path
+from types import FrameType
 from typing import Annotated
 
 import typer
@@ -28,6 +30,7 @@ from . import __version__
 from .config import (
     DEFAULT_CONFIG_PATH,
     Config,
+    DatabaseSettings,
     Rule,
     load_config,
     resolve_database_url,
@@ -39,10 +42,14 @@ from .report import (
     error_as_dict,
     exit_code,
     print_result,
+    print_round,
     print_validation,
     result_as_dict,
+    round_as_dict,
     to_json,
 )
+from .watch import DEFAULT_INTERVAL_SECONDS
+from .watch import watch as watch_rounds
 
 EXIT_INTERRUPTED = 130
 
@@ -123,15 +130,48 @@ def check(
     could not be completed.
     """
     with _reporting_errors(output):
-        loaded = load_config(config)
-        rules = _select_rules(loaded, rule)
-        url = resolve_database_url(database_url, loaded.database, os.environ)
-        result = run_check(url, loaded.database, rules, samples)
+        url, settings, rules = _load(config, database_url, rule)
+        result = run_check(url, settings, rules, samples)
         if output is OutputFormat.JSON:
             typer.echo(to_json(result_as_dict(result)))
         else:
             print_result(Console(), result)
     raise typer.Exit(exit_code(result))
+
+
+@app.command()
+def watch(
+    config: ConfigOption = DEFAULT_CONFIG_PATH,
+    database_url: DatabaseOption = None,
+    rule: RuleOption = None,
+    output: FormatOption = OutputFormat.TEXT,
+    samples: SamplesOption = DEFAULT_SAMPLE_LIMIT,
+    interval: Annotated[
+        float,
+        typer.Option("--interval", "-i", min=1, help="Seconds between checks."),
+    ] = DEFAULT_INTERVAL_SECONDS,
+) -> None:
+    """Check every rule again and again, and report what changed.
+
+    Keeps going when the database is unreachable. Stop it with Ctrl-C or SIGTERM;
+    it then exits with 0.
+    """
+    with _reporting_errors(output):
+        url, settings, rules = _load(config, database_url, rule)
+        console = Console()
+        if output is OutputFormat.TEXT:
+            typer.echo(f"Rules: {len(rules)}. Checking every {interval:g} seconds.")
+        try:
+            with _sigterm_as_ctrl_c():
+                for watch_round in watch_rounds(
+                    lambda: run_check(url, settings, rules, samples), interval
+                ):
+                    if output is OutputFormat.JSON:
+                        typer.echo(to_json(round_as_dict(watch_round), indent=None))
+                    else:
+                        print_round(console, watch_round)
+        except KeyboardInterrupt:
+            return
 
 
 @app.command()
@@ -152,12 +192,12 @@ def validate(
     if offline and show_sql:
         raise typer.BadParameter("--show-sql needs a database; remove --offline")
     with _reporting_errors():
-        loaded = load_config(config)
         if offline:
-            typer.echo(f"{config} is well-formed. Rules: {len(loaded.rules)}")
+            count = len(load_config(config).rules)
+            typer.echo(f"{config} is well-formed. Rules: {count}")
             return
-        url = resolve_database_url(database_url, loaded.database, os.environ)
-        validations = validate_rules(url, loaded.database, loaded.rules)
+        url, settings, rules = _load(config, database_url)
+        validations = validate_rules(url, settings, rules)
         print_validation(Console(), validations, show_sql)
     if any(validation.error for validation in validations):
         raise typer.Exit(EXIT_ERROR)
@@ -182,6 +222,15 @@ def init(
         typer.echo(f"Created {path}. Edit the rules, then run: invariant validate")
 
 
+def _load(
+    path: Path, database_url: str | None, rule_names: list[str] | None = None
+) -> tuple[str, DatabaseSettings, list[Rule]]:
+    config = load_config(path)
+    rules = _select_rules(config, rule_names)
+    url = resolve_database_url(database_url, config.database, os.environ)
+    return url, config.database, rules
+
+
 def _select_rules(config: Config, names: list[str] | None) -> list[Rule]:
     if not names:
         return list(config.rules)
@@ -190,6 +239,20 @@ def _select_rules(config: Config, names: list[str] | None) -> list[Rule]:
     if unknown:
         raise ConfigError(f"there is no rule named '{unknown[0]}'")
     return [rule for rule in config.rules if rule.name in names]
+
+
+@contextmanager
+def _sigterm_as_ctrl_c() -> Iterator[None]:
+    """Stop cleanly under Docker and systemd, which send SIGTERM."""
+
+    def interrupt(_signal: int, _frame: FrameType | None) -> None:
+        raise KeyboardInterrupt
+
+    previous = signal.signal(signal.SIGTERM, interrupt)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, previous)
 
 
 @contextmanager

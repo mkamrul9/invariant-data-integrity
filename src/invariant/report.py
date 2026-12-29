@@ -9,6 +9,7 @@ from rich.text import Text
 from . import __version__
 from .engine import CheckResult, RuleResult, RuleValidation, Sample, Status
 from .errors import InvariantError
+from .watch import Round
 
 EXIT_OK = 0
 EXIT_VIOLATIONS = 1
@@ -79,6 +80,19 @@ def error_as_dict(error: InvariantError) -> dict[str, Any]:
     }
 
 
+def round_as_dict(watch_round: Round) -> dict[str, Any]:
+    if watch_round.result is not None:
+        document = result_as_dict(watch_round.result)
+    else:
+        assert watch_round.error is not None
+        document = error_as_dict(watch_round.error)
+        document["started_at"] = watch_round.started_at.isoformat(
+            timespec="milliseconds"
+        )
+    document["changed"] = [changed.rule.name for changed in watch_round.changed]
+    return document
+
+
 def to_json(document: dict[str, Any], indent: int | None = 2) -> str:
     return json.dumps(document, indent=indent)
 
@@ -132,6 +146,19 @@ def print_rule_result(console: Console, result: RuleResult) -> None:
             f"note: {_count(result.undecided, 'row')} could not be decided, "
             "because a value was NULL",
         )
+
+
+def print_round(console: Console, watch_round: Round) -> None:
+    """Print one line per check, so silence always means the watcher has stopped."""
+    time = watch_round.started_at.strftime("%Y-%m-%d %H:%M:%SZ")
+    if watch_round.result is None:
+        color = _MARKS[Status.ERROR][2]
+        _print(console, f"{time}  check failed: {watch_round.error}", color)
+        return
+    result = watch_round.result
+    _print(console, f"{time}  {_summary(result)}", _MARKS[result.status][2])
+    for changed in watch_round.changed:
+        print_rule_result(console, changed)
 
 
 def print_validation(
