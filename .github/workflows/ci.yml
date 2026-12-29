@@ -55,3 +55,54 @@ jobs:
       - run: pip install uv
       - run: uv pip install --system --resolution ${{ matrix.resolution }} --requirement pyproject.toml --extra dev
       - run: pytest
+
+  # Builds the package, then installs and uses it the way a new user does.
+  package:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install build pytest
+      - run: python -m build
+      - run: pip install dist/*.whl
+      - name: Use the installed package in an empty folder
+        run: |
+          cd "$(mktemp -d)"
+          invariant --version
+          invariant init
+          invariant validate --offline
+          code=0
+          invariant check --database-url postgresql://nobody@127.0.0.1:1/none || code=$?
+          test "$code" = 2
+      - name: Run the tests that need no database
+        run: pytest
+        env:
+          CI: "" # skip the database tests instead of failing them
+
+  # Follows the README: the Docker demo, then the development setup.
+  demo:
+    runs-on: ubuntu-latest
+    env:
+      INVARIANT_TEST_DATABASE_URL: postgresql://invariant_user:invariant_password@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install --editable ".[dev]"
+      - run: docker compose up --detach --wait
+      - name: The demo rules find the planted bugs and exit with 1
+        run: |
+          code=0
+          invariant check --config demo-db/demo.yaml || code=$?
+          test "$code" = 1
+      - run: pytest
