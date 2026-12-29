@@ -18,6 +18,23 @@ def test_invalid_url_is_reported_without_repeating_it():
     assert "hunter2" not in str(error.value)
 
 
+@pytest.mark.parametrize(
+    ("url", "hint"),
+    [
+        ("postgresql://u:hunter2@h/db?schema=x&sslmode=require", "know: schema$"),
+        ("postgresql+psycopg://u:hunter2@h/db", r"without '\+psycopg'"),
+        ("postgresql://u:hunter2%zz@h/db", "%40 for @"),
+        ("postgresql://u:x@hunter2@127.0.0.1:1/db", "%40 for @"),
+        ("postgresql://u:hunter2/x@127.0.0.1:1/db", "%40 for @"),
+    ],
+)
+def test_common_url_mistakes_are_explained(url, hint):
+    with pytest.raises(DatabaseError, match=f"not valid.*{hint}") as error:
+        with open_connection(url, SETTINGS):
+            pass
+    assert "hunter2" not in str(error.value)
+
+
 def test_unreachable_server():
     url = "postgresql://u:hunter2@127.0.0.1:1/x?connect_timeout=2"
     with pytest.raises(DatabaseError, match="cannot connect") as error:
@@ -46,6 +63,13 @@ def test_nothing_can_be_written(demo_url, statement):
     with open_connection(demo_url, SETTINGS) as connection:
         with pytest.raises(psycopg.Error, match="read-only|read-write"):
             connection.execute(statement)
+
+
+def test_a_dead_network_is_noticed(demo_url):
+    with open_connection(f"{demo_url} keepalives_count=5", SETTINGS) as connection:
+        parameters = connection.info.get_parameters()
+    assert parameters["keepalives_idle"] == "30"
+    assert parameters["keepalives_count"] == "5"  # the user's own choice wins
 
 
 def test_queries_have_a_time_limit(demo_url):

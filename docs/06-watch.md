@@ -26,7 +26,7 @@ If one bad row is fixed while another appears, the number stays the same and no 
 ## 2. How it behaves
 
 * The pause starts when a check ends. A slow check never overlaps the next one, and the database always gets a rest.
-* If the database is unreachable, the watcher logs `check failed` and tries again after the pause. Each check opens a new connection, so a restart or failover needs no action.
+* If the database is unreachable, the watcher logs `check failed` and tries again after the pause. Each check opens a new connection, so a restart or failover needs no action. A connection that dies silently is given up after about a minute.
 * The rules file and the database URL are read once, at the start. Restart the watcher after changing them.
 * Ctrl-C and `SIGTERM` (which `docker stop` and systemd send) stop it with exit code 0.
 

@@ -91,6 +91,11 @@ The first of these that is set wins:
 
 `${NAME}` inside `database.url` is replaced by that environment variable. Keep passwords there and not in the file, so the file can be committed.
 
+Two things to change in a URL copied from elsewhere:
+
+* Settings that only another tool understands, such as Prisma's `?schema=shop`, are an error. Remove them, and set `database.schema` in the rules file if you need it.
+* Special characters in the password must be written as codes: `%40` for `@`, `%2F` for `/`, `%25` for `%`.
+
 ## 6. Mistakes are errors
 
 A monitoring tool that silently skips a rule is worse than none. The parser therefore rejects unknown keys (`chekc`), duplicate keys, duplicate rule names and empty checks, and it reports all broken rules at once.
