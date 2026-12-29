@@ -48,6 +48,11 @@ JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
 LEFT JOIN pg_catalog.pg_class AS pc ON pc.oid = con.confrelid
 LEFT JOIN pg_catalog.pg_namespace AS pn ON pn.oid = pc.relnamespace
 WHERE con.contype IN ('p', 'f')
+  -- A key that points to a partitioned table is listed again for each partition.
+  AND NOT EXISTS (
+      SELECT FROM pg_catalog.pg_constraint AS whole
+      WHERE whole.oid = con.conparentid AND whole.conrelid = con.conrelid
+  )
 ORDER BY n.nspname, c.relname, con.conname
 """
 

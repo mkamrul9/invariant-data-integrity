@@ -141,6 +141,28 @@ rules:
     assert result.status is Status.ERROR
 
 
+def test_partitions_do_not_make_a_join_ambiguous(new_database):
+    url = new_database("""
+        CREATE TABLE customers (id int PRIMARY KEY, credit int);
+        CREATE TABLE orders (
+            id int PRIMARY KEY, customer_id int REFERENCES customers
+        ) PARTITION BY RANGE (id);
+        CREATE TABLE orders_1 PARTITION OF orders FOR VALUES FROM (0) TO (100);
+        CREATE TABLE orders_2 PARTITION OF orders FOR VALUES FROM (100) TO (200);
+        CREATE TABLE refunds (
+            id int PRIMARY KEY, order_id int REFERENCES orders, amount int
+        ) PARTITION BY RANGE (id);
+        CREATE TABLE refunds_1 PARTITION OF refunds FOR VALUES FROM (0) TO (100);
+        INSERT INTO customers VALUES (1, 10);
+        INSERT INTO orders VALUES (1, 1), (150, 1);
+        INSERT INTO refunds VALUES (1, 1, 20), (2, 150, 7);
+        """)
+    for table in ("refunds", "refunds_1"):
+        result = run_one(url, f'    check: "{table}.amount <= customers.credit"')
+        assert (result.error, result.rows_checked) == (None, 2)
+        assert [sample[f"{table}.id"] for sample in result.samples] == ["1"]
+
+
 def test_a_rule_cannot_write(demo_url):
     result = run_one(demo_url, "    check: \"nextval('orders_id_seq') > orders.id\"")
     assert "read-only transaction" in result.error
