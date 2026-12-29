@@ -4,6 +4,7 @@ import subprocess
 import sys
 
 import pytest
+from rich.text import Text
 from typer.testing import CliRunner
 
 from invariant import __version__, cli
@@ -75,7 +76,8 @@ def test_database_option_and_config_option(demo_url, folder):
 def test_failures_exit_with_2(arguments, rules, message):
     result = invoke(*arguments, rules=rules)
     assert result.exit_code == 2
-    assert message in result.stderr
+    # On GitHub, Typer always adds colour codes.
+    assert message in Text.from_ansi(result.stderr).plain
     assert result.stdout == ""
 
 
