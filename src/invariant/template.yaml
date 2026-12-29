@@ -1,0 +1,35 @@
+# Rules that your data must always obey.
+#
+#   invariant validate   check this file against your database
+#   invariant check      look for rows that break a rule
+#
+# The database comes from the DATABASE_URL environment variable, for example
+# postgresql://user:password@localhost:5432/shop
+#
+# To name it here instead, keep the password in an environment variable:
+# database:
+#   url: postgresql://invariant_reader:${SHOP_PASSWORD}@localhost:5432/shop
+#   schema: public
+#   statement_timeout: 30
+
+rules:
+  # Replace these examples with your own tables and columns.
+  - name: order_total_is_not_negative
+    description: An order can never cost less than nothing.
+    check: "orders.total_amount >= 0"
+
+  # Several tables: Invariant joins them along your foreign keys.
+  - name: refund_within_order
+    description: A refund can never exceed its order.
+    check: "refunds.amount <= orders.total_amount"
+
+  # 'when' limits a rule to some rows. A subquery can add up another table.
+  - name: paid_orders_are_paid_in_full
+    description: An order marked as paid has enough successful payments.
+    when: "orders.status = 'PAID'"
+    check: >
+      orders.total_amount <= (
+        SELECT coalesce(sum(payments.amount), 0)
+        FROM payments
+        WHERE payments.order_id = orders.id AND payments.status = 'SUCCESS'
+      )

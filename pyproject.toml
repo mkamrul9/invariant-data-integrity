@@ -41,7 +41,7 @@ pythonpath = [
 where = ["src"]
 
 [tool.setuptools.package-data]
-invariant = ["py.typed"]
+invariant = ["py.typed", "template.yaml"]
 
 [tool.mypy]
 files = ["src"]
