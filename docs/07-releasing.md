@@ -33,6 +33,8 @@ PyPI's *trusted publishing* lets GitHub publish without a stored password or tok
 
 The release stops if a test fails or if the tag does not match the package version.
 
+Until the first version is on PyPI, the README and `docs/05-command-line.md` install the package from the tag on GitHub. After that, change both to `pip install invariant-cli`.
+
 A version on PyPI can never be replaced, only followed by a new one. To rehearse, build and inspect the package locally:
 
 ```bash

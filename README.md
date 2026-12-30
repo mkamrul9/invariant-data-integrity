@@ -58,7 +58,7 @@ Exit code: 1
 You need Python 3.12 or later and a PostgreSQL database.
 
 ```bash
-pip install invariant-cli
+pip install https://github.com/mkamrul9/invariant-data-integrity/archive/refs/tags/v0.1.0.zip
 export DATABASE_URL=postgresql://user:password@localhost:5432/shop
 
 invariant init       # creates invariant.yaml with examples to edit

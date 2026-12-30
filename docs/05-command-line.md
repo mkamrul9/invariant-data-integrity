@@ -75,7 +75,7 @@ Many programs exit with 1 when they crash. Invariant exits with 2, so a crash ca
 Run the application's tests or migrations against a database, then check what they left behind:
 
 ```yaml
-- run: pip install invariant-cli
+- run: pip install https://github.com/mkamrul9/invariant-data-integrity/archive/refs/tags/v0.1.0.zip
 - run: invariant check
   env:
     DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test
