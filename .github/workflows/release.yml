@@ -13,6 +13,10 @@ permissions:
 jobs:
   test:
     uses: ./.github/workflows/ci.yml
+    with:
+      # GitHub can run out of Macs, and a job that gets none fails after 15 minutes.
+      # CI on main installs the package on macOS instead.
+      systems: '["ubuntu-latest", "windows-latest"]'
 
   build:
     needs: test

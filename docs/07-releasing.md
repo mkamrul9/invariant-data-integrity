@@ -23,7 +23,7 @@ PyPI's *trusted publishing* lets GitHub publish without a stored password or tok
 
 1. Set the new version in `src/invariant/__init__.py`. The package takes its version from there.
 2. Describe the changes in `CHANGELOG.md`.
-3. Merge to `main` and wait for CI to pass.
+3. Merge to `main` and wait for CI to pass. Only this run installs the package on macOS. The release does not, because GitHub can run out of Macs and the release would then fail.
 4. Tag that commit and push the tag:
 
    ```bash
